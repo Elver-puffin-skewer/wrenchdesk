@@ -12,6 +12,36 @@ public class QuickItemRepo
 
     public QuickItemRepo(Db db) => _db = db;
 
+    /// <summary>
+    /// The items worth putting on screen for what somebody typed.
+    ///
+    /// A shop with a real parts list has hundreds of these, and rendering every one as an
+    /// editable row is what made the settings screen crawl. Matching on the barcode as well as
+    /// the name means a scan finds its row here too.
+    /// </summary>
+    public static List<QuickItem> Matching(IEnumerable<QuickItem> items, string? term, int limit)
+    {
+        var all = items as IList<QuickItem> ?? items.ToList();
+
+        var matching = string.IsNullOrWhiteSpace(term)
+            ? all
+            : all.Where(i =>
+                  i.Name.Contains(term.Trim(), StringComparison.OrdinalIgnoreCase)
+                  || (!string.IsNullOrWhiteSpace(i.Code)
+                      && i.Code.Contains(term.Trim(), StringComparison.OrdinalIgnoreCase))).ToList();
+
+        return matching.Take(Math.Max(1, limit)).ToList();
+    }
+
+    /// <summary>How many of them matched, which is not the same as how many are shown.</summary>
+    public static int CountMatching(IEnumerable<QuickItem> items, string? term) =>
+        string.IsNullOrWhiteSpace(term)
+            ? items.Count()
+            : items.Count(i =>
+                  i.Name.Contains(term.Trim(), StringComparison.OrdinalIgnoreCase)
+                  || (!string.IsNullOrWhiteSpace(i.Code)
+                      && i.Code.Contains(term.Trim(), StringComparison.OrdinalIgnoreCase)));
+
     /// <summary>What shows on a ticket, in the order the shop put them in.</summary>
     public List<QuickItem> Active()
     {

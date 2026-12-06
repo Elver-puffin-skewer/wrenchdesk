@@ -240,6 +240,32 @@
         }
     </div>
 
+    @* Every item used to render as an editable row. A shop with a real parts list then had a
+       page of a thousand of them, each with five controls on it - slow to open, and slow at
+       every click after, because the whole lot is re-checked each time. You come here to change
+       one item, so this finds that one. *@
+    <div class="field" style="margin-bottom:.6rem">
+        <label for="quick-find">Find an item</label>
+        <input id="quick-find" type="search" placeholder="Name or barcode…"
+               value="@_quickFind" @oninput="OnQuickFind" />
+        <div class="muted small" style="margin-top:.2rem">
+            @if (_quickAll.Count <= QuickShown)
+            {
+                <span>@_quickAll.Count item@(_quickAll.Count == 1 ? "" : "s").</span>
+            }
+            else if (string.IsNullOrWhiteSpace(_quickFind))
+            {
+                <span>
+                    @_quickAll.Count items. Showing the first @QuickShown — search to find the rest.
+                </span>
+            }
+            else
+            {
+                <span>@_quickMatchCount of @_quickAll.Count match@(_quickMatchCount == 1 ? "es" : "")@(_quickMatchCount > QuickShown ? $", showing {QuickShown}" : "").</span>
+            }
+        </div>
+    </div>
+
     <div class="table-wrap">
         <table class="data">
             <thead>
@@ -255,7 +281,7 @@
                 </tr>
             </thead>
             <tbody>
-                @foreach (var item in _quickAll)
+                @foreach (var item in _quickShown)
                 {
                     var q = item;
                     <tr>
@@ -1297,10 +1323,30 @@
 
     private Dictionary<string, long> _lastCharged = new();
 
+    /// <summary>How many rows are worth putting on screen at once.</summary>
+    private const int QuickShown = 25;
+
+    private string _quickFind = "";
+    private List<QuickItem> _quickShown = new();
+    private int _quickMatchCount;
+
     private void LoadQuickItems()
     {
         _quickAll = QuickItems.All();
         _lastCharged = QuickItems.LastChargedByName();
+        ApplyQuickFind();
+    }
+
+    private void OnQuickFind(ChangeEventArgs e)
+    {
+        _quickFind = e.Value?.ToString() ?? "";
+        ApplyQuickFind();
+    }
+
+    private void ApplyQuickFind()
+    {
+        _quickMatchCount = QuickItemRepo.CountMatching(_quickAll, _quickFind);
+        _quickShown = QuickItemRepo.Matching(_quickAll, _quickFind, QuickShown);
     }
 
     private void AddQuickItem()

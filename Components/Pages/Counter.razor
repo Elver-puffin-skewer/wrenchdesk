@@ -65,15 +65,23 @@
                 else
                 {
                     <div class="tile-grid">
-                        @foreach (var item in _items)
+                        @foreach (var item in _shown)
                         {
                             var q = item;
                             <button class="tile" @onclick="() => AddItem(q)">
                                 <span class="tile-name">@q.Name</span>
-                                <span class="tile-price">@Money.Fmt(QuickItems.StartingPriceFor(q))</span>
+                                <span class="tile-price">@Money.Fmt(PriceOf(q))</span>
                             </button>
                         }
                     </div>
+
+                    @if (_items.Count > _shown.Count)
+                    {
+                        <div class="muted small" style="margin-top:.5rem">
+                            Showing @_shown.Count of @_items.Count. Scan it, or type the name above,
+                            to reach the rest.
+                        </div>
+                    }
                 }
 
                 <div class="btn-row" style="margin-top:.9rem">
@@ -186,7 +194,16 @@
 </div>
 
 @code {
+    /// <summary>
+    /// How many tiles go on screen. A counter is for the handful of things that sell all day -
+    /// anything else is quicker to scan or type than to find among hundreds of buttons, and
+    /// putting them all up slows the screen down for everybody.
+    /// </summary>
+    private const int TilesShown = 24;
+
     private List<QuickItem> _items = new();
+    private List<QuickItem> _shown = new();
+    private Dictionary<string, long> _prices = new();
     private readonly List<CounterLine> _lines = new();
     private string _scan = "";
     private string _soldTo = "";
@@ -205,6 +222,11 @@
     {
         _meName = (await Me.GetAsync()).Name;
         _items = QuickItems.Active();
+        _shown = _items.Take(TilesShown).ToList();
+
+        // One query for every price, rather than one per tile on every single render.
+        _prices = QuickItems.LastChargedByName();
+
         _taxRateBp = Settings.GetBool(SettingsStore.TaxEnabled) ? Settings.GetInt(SettingsStore.TaxRateBp) : 0;
     }
 
@@ -230,6 +252,10 @@
         AddItem(match);
     }
 
+    /// <summary>A fixed price on the item wins; otherwise what the shop last charged for it.</summary>
+    private long PriceOf(QuickItem item) =>
+        item.DefaultCents > 0 ? item.DefaultCents : _prices.GetValueOrDefault(item.Name);
+
     private void AddItem(QuickItem item)
     {
         _error = null;
@@ -250,7 +276,7 @@
         {
             Description = item.Name,
             Kind = item.Kind,
-            UnitCents = QuickItems.StartingPriceFor(item),
+            UnitCents = PriceOf(item),
             Taxable = item.Kind != "Labor"
         });
     }
